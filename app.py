@@ -3,6 +3,8 @@
 Run:  streamlit run app.py
 """
 import html
+import io
+from itertools import islice
 
 import pandas as pd
 import streamlit as st
@@ -46,10 +48,10 @@ def read_upload(file):
     """Return a DataFrame with a review_text column, or raise ValueError with a clear message."""
     try:
         if file.name.lower().endswith(".txt"):
-            lines = file.getvalue().decode("utf-8-sig").splitlines()
-            df = pd.DataFrame({"review_text": [x for x in lines if x.strip()]})
+            lines = (x.strip() for x in io.TextIOWrapper(file, encoding="utf-8-sig"))
+            df = pd.DataFrame({"review_text": list(islice(filter(None, lines), MAX_ROWS + 1))})
         else:
-            df = pd.read_csv(file, encoding="utf-8-sig")
+            df = pd.read_csv(file, encoding="utf-8-sig", nrows=MAX_ROWS + 1)
     except UnicodeDecodeError:
         raise ValueError("The file is not UTF-8 text. Save it as UTF-8 and try again.")
     except (pd.errors.ParserError, pd.errors.EmptyDataError):
@@ -59,8 +61,17 @@ def read_upload(file):
     if df.empty:
         raise ValueError("The file has no reviews.")
     if len(df) > MAX_ROWS:
-        raise ValueError(f"The file has {len(df):,} rows. The limit is {MAX_ROWS:,}.")
+        raise ValueError(f"The file has too many reviews. The limit is {MAX_ROWS:,}.")
     return df
+
+
+def safe_csv(df):
+    """CSV bytes in which no cell or header can run as a formula in Excel."""
+    def fix(v):
+        return "'" + v if isinstance(v, str) and v.lstrip(" ").startswith(("=", "+", "-", "@", "\t", "\r", "\n")) else v
+    out = df.astype(object).map(fix)
+    out.columns = [fix(str(c)) for c in df.columns]
+    return out.to_csv(index=False).encode("utf-8-sig")
 
 
 def show_terms(title, terms):
@@ -130,7 +141,7 @@ with many:
             b.metric("No spoiler", int((df.prediction == "No spoiler").sum()))
             c.metric("Not checked", int((df.prediction == "Not checked").sum()))
             st.dataframe(df[["prediction", "score", "review_text", "problem"]], hide_index=True)
-            st.download_button("Download results", df.to_csv(index=False).encode("utf-8-sig"),
+            st.download_button("Download results", safe_csv(df),
                                "spoiler_results.csv", "text/csv")
 
 with about:

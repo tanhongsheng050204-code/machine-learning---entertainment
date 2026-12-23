@@ -34,3 +34,41 @@ def test_bad_input_gives_a_warning_not_a_prediction():
 def test_html_in_review_is_harmless():
     at = run_with("<script>alert(1)</script> the ending where he dies was really very sad for us all")
     assert not at.exception and "<script>" not in "".join(m.value for m in at.markdown)
+
+
+def test_upload_limits_and_safe_export():
+    import io
+
+    import pandas as pd
+    import pytest
+
+    import app
+
+    def upload(name, text):
+        f = io.BytesIO(text.encode("utf-8"))
+        f.name = name
+        return f
+
+    assert app.read_upload(upload("a.txt", "one\n\ntwo\n")).review_text.tolist() == ["one", "two"]
+    assert len(app.read_upload(upload("a.csv", "review_text\nhello\n"))) == 1
+    for name, head in (("a.txt", ""), ("a.csv", "review_text\n")):
+        with pytest.raises(ValueError, match="too many"):
+            app.read_upload(upload(name, head + "x\n" * (app.MAX_ROWS + 1)))
+    with pytest.raises(ValueError, match="no reviews"):
+        app.read_upload(upload("a.txt", "\n"))
+
+    out = app.safe_csv(pd.DataFrame({"=A1": ["=1+1", "@x", "fine"], "score": [-0.5, 1.0, None]})).decode("utf-8-sig")
+    back = pd.read_csv(io.StringIO(out))
+    assert list(back.columns) == ["'=A1", "score"] and back.iloc[:, 0].tolist() == ["'=1+1", "'@x", "fine"]
+    assert back.score.iloc[0] == -0.5
+
+
+def test_cleaning_is_fast_on_hostile_text():
+    import time
+
+    from src.text import clean
+
+    start = time.perf_counter()
+    for bad in ("<" * 20_000, "<a" * 10_000, "this " * 4_000, "spoiler " * 2_500, "www." * 5_000):
+        clean(bad)
+    assert time.perf_counter() - start < 2

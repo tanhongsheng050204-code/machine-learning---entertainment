@@ -11,7 +11,7 @@ Used by: Tan Hong Sheng
 | 1 | No text. Two attachments only: the project brief (PDF) and a screenshot of the group's dataset registration | Read the brief, checked the empty project folder, and suggested the task (spoiler classification), using F1 and recall, and splitting by film |
 | 2 | "just dive in, start with the data loading and exploration and help me to build all for the report" | Wrote the code in `src/`, `app.py` and `tests/`, ran it, and generated the figures and tables in `reports/`. Wrote the README, this log and `docs/report_evidence.md` |
 | 3 | "show me the final results when training is done" | Reported the final test results |
-| 4 | "commit and push everything to github" | Committed the project files and pushed them to GitHub |
+| 4 | "commit and push everything to github" | Committed the project files and pushed them to GitHub. An automated security check then flagged three issues in the app and text cleaning, which the AI fixed |
 
 ### Choices the AI proposed in the code
 

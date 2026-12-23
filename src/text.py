@@ -2,7 +2,7 @@
 import re
 
 _URL = re.compile(r"https?://\S+|www\.\S+")
-_TAG = re.compile(r"<[^>]+>")
+_TAG = re.compile(r"<[^<>]{1,500}>")  # bounded, so odd input cannot make it slow
 # Reviewers often announce spoilers themselves ("SPOILER ALERT", "WARNING: contains spoilers").
 # Removing the whole phrase makes the model learn from the content instead of copying the
 # reviewer's own warning. The same words elsewhere ("on high alert") are kept.
