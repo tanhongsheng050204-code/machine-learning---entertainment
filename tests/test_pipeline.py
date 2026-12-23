@@ -1,0 +1,61 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from src import config as C
+from src.make_splits import assign_films, clean_rows
+from src.predict import load_model, predict, validate
+from src.text import clean, clean_keep_warnings
+
+
+def test_clean_removes_warning_words_and_markup():
+    out = clean("SPOILER ALERT!<br/>He dies.Then http://x.com/a it's spoiled")
+    assert "spoil" not in out and "http" not in out and "<br" not in out
+    assert "dies. then" in out
+    assert "spoiler" in clean_keep_warnings("Spoiler alert")
+
+
+def test_whole_warning_phrase_is_removed():
+    assert clean("WARNING: this review contains spoilers!").strip(" !") == ""
+    assert "alert" not in clean("*** SPOILER ALERT *** Great film")
+    assert "alert" in clean("The guards were on high alert all night")
+
+
+def test_films_never_shared_between_splits():
+    films = [f"tt{i}" for i in range(200)]
+    split = assign_films(films)
+    assert set(split) == set(films)
+    assert assign_films(films[::-1]) == split  # does not depend on input order
+
+
+def test_saved_sample_has_no_leakage():
+    path = C.DATA_DIR / "model_sample.parquet"
+    if not path.exists():
+        pytest.skip("run src.make_splits first")
+    d = pd.read_parquet(path)
+    assert (d.groupby("movie_id").split.nunique() == 1).all()
+    assert not d.review_text.str.strip().str.lower().duplicated().any()
+    assert d.review_date.dt.year.min() >= C.MIN_YEAR
+
+
+def test_clean_rows():
+    s = pd.DataFrame({"review_date": pd.to_datetime(["2001-01-01"] + ["2010-01-01"] * 6),
+                      "n_words": [50, 3, 50, 50, 50, 50, 50],
+                      "text_hash": ["a", "b", "c", "c", "d", "d", "e"],
+                      "is_spoiler": [0, 0, 0, 1, 1, 1, 0]})
+    kept, _ = clean_rows(s)
+    assert kept.text_hash.tolist() == ["d", "e"]
+
+
+@pytest.mark.parametrize("bad", ["", "   ", None, float("nan"), "too short", "word " * 5000])
+def test_validate_rejects(bad):
+    assert validate(bad)
+
+
+def test_trained_model_runs_on_new_text():
+    b = load_model()
+    good = "The ending was a surprise because the brother killed him and burned down the house"
+    assert validate(good) is None
+    flag, score, known = predict(b, [good, "你好 世界"])
+    assert known.tolist() == [True, False]
+    assert flag[0] == (score[0] >= b["threshold"]) and np.isfinite(score).all()

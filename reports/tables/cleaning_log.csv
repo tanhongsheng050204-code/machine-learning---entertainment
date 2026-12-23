@@ -1,0 +1,6 @@
+step,reviews_left,removed
+Raw reviews,573913,0
+Keep reviews from 2005 onwards,447629,126284
+Remove reviews under 10 words,447595,34
+Remove texts that appear with both labels,447400,195
+Remove repeated texts (keep first),447020,380

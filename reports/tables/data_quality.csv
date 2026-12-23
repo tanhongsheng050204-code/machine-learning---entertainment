@@ -1,0 +1,11 @@
+check,value
+Missing values in review columns,0.0
+Reviews under 10 words,75.0
+Repeated review texts,536.0
+Texts that appear with both labels,80.0
+Repeated user-film pairs,0.0
+Films with an empty plot synopsis,233.0
+Reviewed films missing from details file,2.0
+Reviews dated before 2005,126284.0
+Spoiler share before 2005 (%),7.2
+Spoiler share from 2005 (%),31.68
