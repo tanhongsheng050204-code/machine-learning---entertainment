@@ -72,3 +72,20 @@ def test_cleaning_is_fast_on_hostile_text():
     for bad in ("<" * 20_000, "<a" * 10_000, "this " * 4_000, "spoiler " * 2_500, "www." * 5_000):
         clean(bad)
     assert time.perf_counter() - start < 2
+
+
+def test_export_is_safe_with_any_separator():
+    import csv
+    import io
+
+    import pandas as pd
+
+    import app
+
+    bad = ["a;=1+1", "a\r=1+1", "a\n;  =1+1", 'x;"=1+1', "a\t@x", "a|+1", " =1+1", "\t=1+1", "a,-1"]
+    out = app.safe_csv(pd.DataFrame({"review_text": bad})).decode("utf-8-sig")
+    for sep in ",;\t|":
+        for quoting in (csv.QUOTE_MINIMAL, csv.QUOTE_NONE):
+            for row in csv.reader(io.StringIO(out), delimiter=sep, quoting=quoting):
+                assert not any(c.strip(' "').startswith(("=", "+", "-", "@")) for c in row), row
+    assert "It was good - really" in app.safe_csv(pd.DataFrame({"t": ["It was good - really"]})).decode("utf-8-sig")

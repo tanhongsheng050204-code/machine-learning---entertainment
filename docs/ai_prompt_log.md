@@ -12,7 +12,7 @@ Used by: Tan Hong Sheng
 | 2 | "just dive in, start with the data loading and exploration and help me to build all for the report" | Wrote the code in `src/`, `app.py` and `tests/`, ran it, and generated the figures and tables in `reports/`. Wrote the README, this log and `docs/report_evidence.md` |
 | 3 | "show me the final results when training is done" | Reported the final test results |
 | 4 | "commit and push everything to github" | Committed the project files and pushed them to GitHub. An automated security check then flagged three issues in the app and text cleaning, which the AI fixed |
-| 5 | "yes, merge spoiler-check into main and push it" | Merged the branch into `main` and pushed it |
+| 5 | "yes, merge spoiler-check into main and push it" | Merged the branch into `main` and pushed it. A second security check found a gap in the CSV export fix, which the AI closed |
 
 ### Choices the AI proposed in the code
 

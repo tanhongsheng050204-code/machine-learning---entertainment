@@ -2,8 +2,10 @@
 
 Run:  streamlit run app.py
 """
+import csv
 import html
 import io
+import re
 from itertools import islice
 
 import pandas as pd
@@ -65,13 +67,18 @@ def read_upload(file):
     return df
 
 
+# A formula sign at the start of a cell, or after a character that some Excel setups
+# (for example those using semicolons) treat as the start of a new cell.
+FORMULA = re.compile(r"""(^|[;,\t|])((?:[^\S\t]|["'])*)(?=[=+\-@])""")
+
+
 def safe_csv(df):
     """CSV bytes in which no cell or header can run as a formula in Excel."""
     def fix(v):
-        return "'" + v if isinstance(v, str) and v.lstrip(" ").startswith(("=", "+", "-", "@", "\t", "\r", "\n")) else v
+        return FORMULA.sub(r"\1'\2", re.sub(r"[\r\n]+", " ", v)) if isinstance(v, str) else v
     out = df.astype(object).map(fix)
     out.columns = [fix(str(c)) for c in df.columns]
-    return out.to_csv(index=False).encode("utf-8-sig")
+    return out.to_csv(index=False, quoting=csv.QUOTE_NONNUMERIC).encode("utf-8-sig")
 
 
 def show_terms(title, terms):
