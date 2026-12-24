@@ -1,0 +1,7 @@
+inputs,val_avg_precision,val_roc_auc,val_f1
+Review text only (used),0.5797,0.7343,0.569
++ review length,0.5829,0.735,0.5697
+"+ review length, sentence count",0.5831,0.7353,0.5699
++ star rating,0.5805,0.7341,0.5676
++ review title,0.5692,0.7244,0.5574
++ all of these,0.5736,0.7264,0.5597

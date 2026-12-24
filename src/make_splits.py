@@ -1,4 +1,4 @@
-"""Step 4: clean, split BY FILM, and draw the modelling sample.
+"""Step 4: clean, split BY FILM, and pick the reviews for modelling.
 
 Run:  python -m src.make_splits
 
@@ -45,9 +45,12 @@ def main():
     log.to_csv(C.TABLE_DIR / "cleaning_log.csv", index=False)
     s["split"] = s.movie_id.map(assign_films(s.movie_id.unique()))
 
-    parts = [s[s.split == k].sample(min(n, (s.split == k).sum()), random_state=C.SEED)
-             for k, n in C.SAMPLE.items()]
-    sample = pd.concat(parts)
+    parts = {k: s[s.split == k] for k in C.SAMPLE}
+    # Reviews that earlier model versions were scored on (same draw as before, because of the seed).
+    used = parts["test"].sample(C.USED_TEST_REVIEWS, random_state=C.SEED)
+    parts["test"] = parts["test"].drop(used.index)
+    sample = pd.concat([d if C.SAMPLE[k] is None else d.sample(C.SAMPLE[k], random_state=C.SEED)
+                        for k, d in parts.items()])
     summary = pd.DataFrame({
         "films": s.groupby("split").movie_id.nunique(),
         "reviews_available": s.groupby("split").size(),
@@ -58,16 +61,19 @@ def main():
     print(log.to_string(index=False), summary.to_string(), sep="\n\n")
 
     # Fetch text for the sampled rows only, one row group at a time.
-    f, start, texts = pq.ParquetFile(C.REVIEWS_PARQUET), 0, {}
+    f, start, texts, titles = pq.ParquetFile(C.REVIEWS_PARQUET), 0, {}, {}
     wanted = np.sort(sample.row.to_numpy())
     for i in range(f.num_row_groups):
-        col = f.read_row_group(i, columns=["review_text"]).column(0)
-        rows = wanted[(wanted >= start) & (wanted < start + len(col))]
-        texts.update(zip(rows, col.take(rows - start).to_pylist()))
-        start += len(col)
+        t = f.read_row_group(i, columns=["review_text", "review_summary"])
+        rows = wanted[(wanted >= start) & (wanted < start + len(t))]
+        part = t.take(rows - start)
+        texts.update(zip(rows, part["review_text"].to_pylist()))
+        titles.update(zip(rows, part["review_summary"].to_pylist()))
+        start += len(t)
     sample["review_text"] = sample.row.map(texts)
+    sample["review_summary"] = sample.row.map(titles)
     cols = ["row", "movie_id", "user_id", "rating", "review_date", "n_words",
-            "mentions_spoiler", "is_spoiler", "split", "review_text"]
+            "mentions_spoiler", "is_spoiler", "split", "review_text", "review_summary"]
     sample[cols].to_parquet(C.DATA_DIR / "model_sample.parquet", index=False)
 
 

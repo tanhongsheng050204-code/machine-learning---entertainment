@@ -1,19 +1,20 @@
 """Step 5: tune and train the candidate models. The test set is NOT used here.
 
-Run:  python -m src.train
+Run:  python -m src.train   (add --reuse-features to skip the text processing)
 
 For every configuration: fit on train, score on validation. For each algorithm the
 configuration with the best validation average precision is kept, and its decision
 threshold is the one that gives the best validation F1 for the spoiler class.
 """
 import json
+import sys
 import time
 
 import joblib
 import numpy as np
 import pandas as pd
+from joblib import Parallel, delayed
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.feature_selection import SelectKBest, chi2
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score
@@ -22,7 +23,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.svm import LinearSVC
 
 from src import config as C
-from src.text import clean, clean_keep_warnings
+from src.features import fit_transform, load_matrix, save_matrix, transform
 
 
 def candidates():
@@ -43,11 +44,6 @@ def candidates():
                                    random_state=C.SEED))
 
 
-def make_vectorizer(preprocessor=clean):
-    return TfidfVectorizer(preprocessor=preprocessor, ngram_range=(1, 2), min_df=10, max_df=0.5,
-                           max_features=100_000, sublinear_tf=True, dtype=np.float32)
-
-
 def scores(model, X):
     """Higher = more likely spoiler (probability, or margin for the SVM)."""
     if hasattr(model, "predict_proba"):
@@ -62,34 +58,63 @@ def best_threshold(y, s):
     return float(t[i]), float(f1[i])
 
 
-def main():
-    df = pd.read_parquet(C.DATA_DIR / "model_sample.parquet",
-                         columns=["split", "review_text", "is_spoiler"])
-    tr, va = df[df.split == "train"], df[df.split == "val"]
-    y, yv = tr.is_spoiler.to_numpy(), va.is_spoiler.to_numpy()
+def best_accuracy_threshold(y, s):
+    """Threshold with the most correct answers overall. It suits accuracy, not finding spoilers."""
+    order = np.argsort(-s, kind="stable")
+    correct = np.cumsum(np.where(y[order], 1, -1))  # flagging one more review: +1 if right, -1 if wrong
+    last = np.r_[np.diff(s[order]) != 0, True]      # equal scores can only be flagged together
+    i = np.flatnonzero(last)[np.argmax(correct[last])]
+    return float(s[order][i])
 
-    vec = make_vectorizer()
-    X, Xv = vec.fit_transform(tr.review_text), vec.transform(va.review_text)
+
+def fit_one(name, params, est):
+    y, yv = (np.load(C.FEATURE_DIR / f"y_{k}.npy") for k in ("train", "val"))
+    t0 = time.time()
+    est.fit(load_matrix("train"), y)
+    secs = time.time() - t0
+    s = scores(est, load_matrix("val"))
+    thr, f1 = best_threshold(yv, s)
+    row = {"model": name, "params": json.dumps(params), "val_avg_precision": average_precision_score(yv, s),
+           "val_roc_auc": roc_auc_score(yv, s), "val_f1": f1, "threshold": thr, "fit_seconds": secs}
+    print({k: round(v, 4) if isinstance(v, float) else v for k, v in row.items()}, flush=True)
+    return row, est, best_accuracy_threshold(yv, s)
+
+
+def build_features():
+    df = pd.read_parquet(C.DATA_DIR / "model_sample.parquet", columns=["split", "review_text", "is_spoiler"],
+                         filters=[("split", "in", ["train", "val"])])
+    tr, va = df[df.split == "train"], df[df.split == "val"]
+    vec, X = fit_transform(tr.review_text.tolist())
+    save_matrix("train", X)
+    save_matrix("val", transform(vec, va.review_text.tolist()))
+    np.save(C.FEATURE_DIR / "y_train.npy", tr.is_spoiler.to_numpy())
+    np.save(C.FEATURE_DIR / "y_val.npy", va.is_spoiler.to_numpy())
+    joblib.dump(vec, C.FEATURE_DIR / "vectorizer.joblib")
     print("TF-IDF:", X.shape, flush=True)
 
-    rows, best = [], {}
-    for name, params, est in candidates():
-        t0 = time.time()
-        est.fit(X, y)
-        secs = time.time() - t0
-        s = scores(est, Xv)
-        thr, f1 = best_threshold(yv, s)
-        row = {"model": name, "params": json.dumps(params), "val_avg_precision": average_precision_score(yv, s),
-               "val_roc_auc": roc_auc_score(yv, s), "val_f1": f1, "threshold": thr, "fit_seconds": secs}
-        rows.append(row)
-        print({k: round(v, 4) if isinstance(v, float) else v for k, v in row.items()}, flush=True)
+
+def main():
+    if "--reuse-features" not in sys.argv:
+        build_features()
+    vec = joblib.load(C.FEATURE_DIR / "vectorizer.joblib")
+
+    # Naive Bayes and logistic regression share one copy of the data and run side by side.
+    # The SVM makes its own large copy and the forest is parallel itself, so those run one by one.
+    todo = list(candidates())
+    light = [c for c in todo if c[0] in ("Naive Bayes", "Logistic Regression")]
+    done = Parallel(n_jobs=4)(delayed(fit_one)(*c) for c in light)
+    done += [fit_one(*c) for c in todo[len(light):]]
+
+    best = {}
+    for row, est, acc_thr in done:
+        name = row["model"]
         if name not in best or row["val_avg_precision"] > best[name]["row"]["val_avg_precision"]:
-            best[name] = {"row": row, "model": est}
-    tuning = pd.DataFrame(rows)
-    tuning.round(4).to_csv(C.TABLE_DIR / "tuning_results.csv", index=False)
+            best[name] = {"row": row, "model": est, "accuracy_threshold": acc_thr}
+    pd.DataFrame([d[0] for d in done]).round(4).to_csv(C.TABLE_DIR / "tuning_results.csv", index=False)
 
     joblib.dump({"vectorizer": vec, "models": {
-        k: {"model": v["model"], "threshold": v["row"]["threshold"], "params": v["row"]["params"]}
+        k: {"model": v["model"], "threshold": v["row"]["threshold"], "params": v["row"]["params"],
+            "accuracy_threshold": v["accuracy_threshold"]}
         for k, v in best.items()}}, C.DATA_DIR / "candidates.joblib", compress=3)
 
     # The final model is picked on validation data, before the test set is opened.

@@ -13,6 +13,7 @@ from sklearn.metrics import (accuracy_score, average_precision_score, confusion_
                              roc_auc_score, roc_curve)
 
 from src import config as C
+from src.features import transform
 from src.plotting import AQUA, BLUE, MUTED, ORANGE, plt, save
 from src.train import scores
 
@@ -52,12 +53,11 @@ def film_bootstrap(te, pred, ref=None, n=1000):
 
 
 def main():
-    df = pd.read_parquet(C.DATA_DIR / "model_sample.parquet")
-    te = df[df.split == "test"].reset_index(drop=True)
+    te = pd.read_parquet(C.DATA_DIR / "model_sample.parquet", filters=[("split", "==", "test")])
     y = te.is_spoiler.to_numpy()
     bundle = joblib.load(C.DATA_DIR / "candidates.joblib")
     final = joblib.load(C.MODEL_DIR / "spoiler_model.joblib")["name"]
-    X = bundle["vectorizer"].transform(te.review_text)
+    X = transform(bundle["vectorizer"], te.review_text.tolist())
 
     s, pred = {}, {}
     for name, m in bundle["models"].items():
@@ -79,6 +79,29 @@ def main():
     res = pd.DataFrame(rows).round(6)  # app and figures round to 3, so keep spare decimals
     res.to_csv(C.TABLE_DIR / "test_results.csv", index=False)
     print("Final model:", final, "\n", res.to_string(index=False))
+
+    # ---- the same models with the threshold chosen for accuracy instead of F1 (on validation) ----
+    rules = []
+    for name, m in bundle["models"].items():
+        for rule, thr in (("Best F1 (used)", m["threshold"]), ("Best accuracy", m["accuracy_threshold"])):
+            rules.append({"model": name, "threshold_chosen_for": rule, "threshold": thr,
+                          **metrics(y, s[name] >= thr)})
+    pd.DataFrame(rules).round(6).to_csv(C.TABLE_DIR / "threshold_tradeoff.csv", index=False)
+    print(pd.DataFrame(rules).round(3).to_string(index=False))
+
+    # ---- the first version of the model on the same reviews, if a copy was kept ----
+    path = C.DATA_DIR / "previous_model.joblib"
+    if path.exists():
+        old = joblib.load(path)
+        so = scores(old["model"], transform(old["vectorizer"], te.review_text.tolist()))
+        po = so >= old["threshold"]
+        lo, hi = film_bootstrap(te, pred[final], po)
+        pd.DataFrame([
+            {"version": "First version (100,000 training reviews)", **metrics(y, po, so)},
+            {"version": "Final model (all training reviews)", **metrics(y, pred[final], s[final]),
+             "f1_gain_low": lo, "f1_gain_high": hi}]).round(6).to_csv(
+            C.TABLE_DIR / "model_improvement.csv", index=False)
+        print(pd.read_csv(C.TABLE_DIR / "model_improvement.csv").round(3).to_string(index=False))
 
     # ---- figures ----
     fig, (a, b) = plt.subplots(1, 2, figsize=(9.5, 4))

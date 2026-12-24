@@ -1,4 +1,4 @@
 split,films,reviews_available,reviews_used,spoiler_share_used
-train,1100,306850,100000,0.3143
+train,1100,306850,306850,0.3159
 val,236,71838,25000,0.3179
-test,236,68332,25000,0.3183
+test,236,68332,43332,0.3188

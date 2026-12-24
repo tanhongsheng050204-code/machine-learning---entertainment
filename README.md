@@ -28,8 +28,10 @@ Run from the project folder, in this order:
 | 3 | `python -m src.eda` | Exploration figures and tables |
 | 4 | `python -m src.make_splits` | Cleaning and the split by film |
 | 5 | `python -m src.train` | Tuning and training, saves `models/spoiler_model.joblib` |
-| 6 | `python -m src.experiments` | Learning curve and the "spoiler" word experiment |
+| 6 | `python -m src.experiments` | Learning curve, extra inputs and the "spoiler" word experiment |
 | 7 | `python -m src.evaluate` | Test results, figures and error analysis |
+
+Training uses all 306,850 training reviews. Steps 5 and 6 need about 4 GB of free memory and can take over 10 minutes.
 
 Raw data is stored in `~/datasets/imdb-spoiler`. Set the `IMDB_DATA_DIR` environment variable to use another folder.
 

@@ -1,0 +1,9 @@
+model,threshold_chosen_for,threshold,accuracy,precision,recall,f1,macro_f1
+Naive Bayes,Best F1 (used),0.439923,0.633389,0.452942,0.721048,0.556381,0.621998
+Naive Bayes,Best accuracy,0.680618,0.724176,0.628694,0.329545,0.432425,0.625123
+Logistic Regression,Best F1 (used),0.448957,0.661197,0.478959,0.71258,0.572867,0.646061
+Logistic Regression,Best accuracy,0.669792,0.736269,0.673094,0.33606,0.448296,0.637507
+Linear SVM,Best F1 (used),-0.084476,0.665167,0.482834,0.705414,0.573277,0.648885
+Linear SVM,Best accuracy,0.281798,0.736153,0.666202,0.345686,0.455182,0.640554
+Random Forest,Best F1 (used),0.40461,0.62335,0.442847,0.702446,0.543226,0.611393
+Random Forest,Best accuracy,0.54156,0.71566,0.633315,0.257021,0.365649,0.591206

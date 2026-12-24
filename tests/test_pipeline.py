@@ -59,3 +59,17 @@ def test_trained_model_runs_on_new_text():
     flag, score, known = predict(b, [good, "你好 世界"])
     assert known.tolist() == [True, False]
     assert flag[0] == (score[0] >= b["threshold"]) and np.isfinite(score).all()
+
+
+def test_chunked_tfidf_matches_scikit_learn(monkeypatch):
+    from src import features
+
+    monkeypatch.setattr(features, "JOBS", 1)
+    monkeypatch.setattr(features, "CHUNK", 7)
+    rng = np.random.default_rng(0)
+    texts = [" ".join(rng.choice(["plot", "ending", "dies", "actor", "music", "twist"], 6)) for _ in range(60)]
+    vec, X = features.fit_transform(texts)
+    ref = features.make_vectorizer()
+    assert abs(X - ref.fit_transform(texts)).max() < 1e-6
+    assert vec.get_feature_names_out().tolist() == ref.get_feature_names_out().tolist()
+    assert abs(vec.transform(texts[:5]) - X[:5]).max() < 1e-6

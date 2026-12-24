@@ -26,4 +26,11 @@ SEED = 42
 MIN_YEAR = 2005      # before 2005 few reviews were tagged as spoilers (labels look unreliable)
 MIN_WORDS = 10       # shorter texts are not meaningful reviews
 SPLIT = {"train": 0.70, "val": 0.15, "test": 0.15}      # share of FILMS in each split
-SAMPLE = {"train": 100_000, "val": 25_000, "test": 25_000}  # reviews drawn from each split
+# Reviews used from each split. None = all of them.
+# The first version of the project trained on 100,000 reviews and scored its models on a random
+# 25,000 test reviews. Those 25,000 are now left out, so the final test uses only reviews that
+# no earlier model was scored on.
+SAMPLE = {"train": None, "val": 25_000, "test": None}
+USED_TEST_REVIEWS = 25_000
+VOCAB_REVIEWS = 100_000  # training reviews used to choose the vocabulary (all would need too much memory)
+FEATURE_DIR = RAW_DIR / "features"  # ~800 MB of TF-IDF arrays, kept outside the project folder
