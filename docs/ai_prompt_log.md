@@ -14,6 +14,8 @@ Used by: Tan Hong Sheng
 | 4 | "commit and push everything to github" | Committed the project files and pushed them to GitHub. An automated security check then flagged three issues in the app and text cleaning, which the AI fixed |
 | 5 | "yes, merge spoiler-check into main and push it" | Merged the branch into `main` and pushed it. A second security check found a gap in the CSV export fix, which the AI closed |
 | 6 | "yes, merge the fix into main and push it" | Merged the CSV export fix into `main`, ran the tests and pushed it |
+| 7 | "help me with the slides" | Built the slide file in `slides/` with Python code: layout, tables, charts, architecture diagram and measured numbers. Speaker notes list facts, evidence files and likely questions. The group writes the text in the boxes marked "[Write: ...]" |
+| 8 | "yes, commit the slides and push to main" | Committed the slide file and this log, and pushed them to `main` |
 
 ### Choices the AI proposed in the code
 
