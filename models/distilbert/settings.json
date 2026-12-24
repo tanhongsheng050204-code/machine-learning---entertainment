@@ -1,0 +1,9 @@
+{
+  "name": "DistilBERT",
+  "threshold": 0.3180700716562742,
+  "accuracy_threshold": 0.6241349273124449,
+  "val_avg_precision": 0.6526903112246569,
+  "val_roc_auc": 0.7779944713945831,
+  "val_f1": 0.6053704013844693,
+  "params": "{\"epochs\": 2, \"learning_rate\": 3e-05, \"max_tokens\": 384}"
+}

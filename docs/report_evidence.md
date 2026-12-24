@@ -9,9 +9,9 @@ Where to find the figures, tables and code for each section of the brief. The gr
 | Dataset: quality and limits | 03 | `data_quality`, `mentions_word_spoiler` | `review_stats.py` | Why is the spoiler share so low before 2005? Can labels be wrong? |
 | Dataset: exploration | 01 to 06 | `genre` | `eda.py` | Which patterns could help or mislead a model? |
 | Preprocessing | | `cleaning_log`, `splits`, `ablation_spoiler_word` | `text.py`, `make_splits.py` | Why split by film? Why remove spoiler warnings? |
-| Algorithms and configuration | | `tuning_results`, `feature_ablation` | `train.py` | Why these four? What does each setting control? How is class imbalance handled? |
+| Algorithms and configuration | | `tuning_results`, `feature_ablation`, `distilbert_training` | `train.py`, `bert_train.py` | Why these five? What does each setting control? How is class imbalance handled? |
 | System architecture and interface | 12 to 17 | | `app.py`, `predict.py` | How does the app repeat the training preprocessing? |
-| Results and comparison | 07, 08, 09 | `test_results`, `threshold_tradeoff`, `model_improvement` | `evaluate.py` | Why is accuracy misleading here? Are the top two models really different? |
+| Results and comparison | 07, 08, 09 | `test_results`, `threshold_tradeoff`, `model_improvement` | `evaluate.py` | Why is accuracy misleading here? Is DistilBERT really better, and is it worth the larger size? |
 | Error analysis | 11 | `error_by_group`, `error_examples`, `top_terms` | `evaluate.py` | How does review length affect errors? Read the examples: is the model wrong, or the label? |
 | Limitations and future work | 10 | `learning_curve` | `experiments.py` | Would more data help? What can word counts not capture? |
 | Appendix | | | `docs/ai_prompt_log.md` | Contributions of each member |
@@ -25,6 +25,6 @@ Where to find the figures, tables and code for each section of the brief. The gr
 ## Which test reviews were used
 
 - The first version of the project was scored twice on 25,000 test reviews. After that, the training set was enlarged, so those reviews could no longer count as unseen.
-- The final results use the other 43,332 reviews of the same 236 test films. No model was scored on them before. State this in the report.
-- `model_improvement.csv` compares the first version and the final model on these 43,332 reviews.
+- The final results use the other 43,332 reviews of the same 236 test films. The four word-count models were scored on them once. DistilBERT was added after that, so for DistilBERT these reviews had already been used once. No training, setting or threshold used any test review. State this in the report.
+- `model_improvement.csv` compares the first version and the later models on these 43,332 reviews.
 - `threshold_tradeoff.csv` shows each model with the threshold set for F1 (used) and for accuracy. Both thresholds were chosen on validation data.

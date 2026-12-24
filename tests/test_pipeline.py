@@ -73,3 +73,27 @@ def test_chunked_tfidf_matches_scikit_learn(monkeypatch):
     assert abs(X - ref.fit_transform(texts)).max() < 1e-6
     assert vec.get_feature_names_out().tolist() == ref.get_feature_names_out().tolist()
     assert abs(vec.transform(texts[:5]) - X[:5]).max() < 1e-6
+
+
+def test_long_reviews_keep_start_and_end():
+    from src.bert_model import MAX_TOKENS, shorten
+
+    ids = list(range(1000, 3000))
+    out = shorten(ids)
+    assert len(out) == MAX_TOKENS and out[0] == 101 and out[-1] == 102
+    assert out[1] == ids[0] and out[-2] == ids[-1]
+    assert shorten([7, 8]) == [101, 7, 8, 102]
+
+
+def test_distilbert_app_model():
+    from src.predict import load_best
+
+    b, note = load_best()
+    if "bert" not in b:
+        pytest.skip(f"DistilBERT not available: {note}")
+    good = "The ending was a surprise because the brother killed him and burned down the house."
+    texts = [good, "The acting is good and the music fits well, so go and see it soon.", "你好 世界"]
+    flag, s, known = predict(b, texts)
+    assert known.tolist() == [True, True, False]
+    assert ((s >= 0) & (s <= 1)).all() and s[0] > s[1]
+    assert np.allclose(s[1], predict(b, [texts[1]])[1][0], atol=.02)  # grouping hardly changes a score

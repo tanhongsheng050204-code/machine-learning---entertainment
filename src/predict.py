@@ -1,17 +1,30 @@
 """Inference used by the app: loads the trained model and scores new reviews."""
+import re
+
 import joblib
 import numpy as np
 
 from src import config as C
+from src.bert_model import DIR, BertModel
 from src.train import scores
 
 MIN_WORDS, MAX_CHARS = C.MIN_WORDS, 20_000
 
 
 def load_model(path=C.MODEL_DIR / "spoiler_model.joblib"):
+    """The best word-count model (logistic regression)."""
     if not path.exists():
         raise FileNotFoundError(f"No trained model at {path}. Run: python -m src.train")
     return joblib.load(path)
+
+
+def load_best():
+    """Return (model, note). DistilBERT if it can run here, otherwise the word-count model."""
+    try:
+        m = BertModel()
+        return {**m.settings, "bert": m}, None
+    except Exception as e:  # files missing, or the runtime library does not work on this computer
+        return load_model(), f"DistilBERT could not be started, so a simpler model is used. ({type(e).__name__})"
 
 
 def validate(text):
@@ -25,17 +38,25 @@ def validate(text):
     return None
 
 
-def predict(bundle, texts):
-    """Return (is_spoiler, score) arrays. Same vectorizer and threshold as in training."""
-    X = bundle["vectorizer"].transform(texts)
-    s = scores(bundle["model"], X)
-    known = np.asarray(X.getnnz(axis=1)) > 0  # no known vocabulary, e.g. another language
+def mostly_latin(text):
+    """False for text in another alphabet, which the English model cannot read."""
+    letters = [c for c in text if c.isalpha()]
+    return bool(letters) and len(re.findall("[A-Za-z]", text)) >= .5 * len(letters)
+
+
+def predict(bundle, texts, progress=None):
+    """Return (is_spoiler, score, known) arrays, with the same cleaning and threshold as in training."""
+    if "bert" in bundle:
+        s, known = bundle["bert"].score(texts, progress=progress), np.array([mostly_latin(t) for t in texts])
+    else:
+        X = bundle["vectorizer"].transform(texts)
+        s, known = scores(bundle["model"], X), np.asarray(X.getnnz(axis=1)) > 0
     return s >= bundle["threshold"], s, known
 
 
 def explain(bundle, text, n=8):
     """Terms in this review that pushed the score up and down (linear models only)."""
-    if not hasattr(bundle["model"], "coef_"):
+    if not hasattr(bundle.get("model"), "coef_"):
         return [], []
     x = bundle["vectorizer"].transform([text]).tocoo()
     c = x.data * bundle["model"].coef_[0][x.col]

@@ -12,7 +12,7 @@ import pandas as pd
 import streamlit as st
 
 from src import config as C
-from src.predict import explain, load_model, predict, validate
+from src.predict import explain, load_best, predict, validate
 
 MAX_ROWS = 5000
 EXAMPLES = {
@@ -37,13 +37,14 @@ st.markdown("""<style>
 .result {border:1px solid rgba(21,20,15,.14); border-radius:28px; background:#FBF9F4; padding:24px 28px; margin:8px 0 16px;}
 .result.spoiler {background:#4A1024; color:#FBF9F4;}
 .result .label {font-family:'Anton',Impact,sans-serif; text-transform:uppercase; font-size:34px; line-height:1.15;}
+.sentence {border:1px solid rgba(21,20,15,.25); border-radius:16px; padding:8px 16px; margin:6px 0; background:#FBF9F4;}
 .term {display:inline-block; border:1px solid rgba(21,20,15,.25); border-radius:999px; padding:3px 12px; margin:3px 4px 3px 0; background:#FBF9F4;}
 </style>""", unsafe_allow_html=True)
 
 
 @st.cache_resource
 def get_model():
-    return load_model()
+    return load_best()
 
 
 def read_upload(file):
@@ -92,10 +93,12 @@ st.title("Spoiler Check")
 st.write("Paste a film review to check whether it gives away the plot.")
 
 try:
-    bundle = get_model()
+    bundle, note = get_model()
 except Exception as e:  # missing file or incompatible library version
     st.error(f"The model could not be loaded. {e}")
     st.stop()
+if note:
+    st.info(note)
 
 one, many, about = st.tabs(["Check one review", "Check a file", "About the model"])
 
@@ -118,6 +121,12 @@ with one:
                 st.markdown(f'<div class="result {"spoiler" if flag[0] else ""}"><div class="label">{label}</div>'
                             f'Model score {score[0]:.2f}. Reviews scoring {bundle["threshold"]:.2f} or more are flagged.</div>',
                             unsafe_allow_html=True)
+                if "bert" in bundle:
+                    key = bundle["bert"].explain(text)
+                    if key and flag[0]:
+                        st.markdown("**Sentences that raised the score most**")
+                        for sentence, _ in key:
+                            st.markdown(f'<div class="sentence">{html.escape(sentence)}</div>', unsafe_allow_html=True)
                 up, down = explain(bundle, text)
                 show_terms("Words that raised the score", up)
                 show_terms("Words that lowered the score", down)
@@ -137,7 +146,10 @@ with many:
             ok = df.problem == ""
             df["prediction"], df["score"] = "Not checked", float("nan")
             if ok.any():
-                flag, score, known = predict(bundle, texts[ok].tolist())
+                bar = st.progress(0.0, "Checking reviews")
+                flag, score, known = predict(bundle, texts[ok].tolist(),
+                                             lambda f: bar.progress(f, "Checking reviews"))
+                bar.empty()
                 df.loc[ok, "score"] = score.round(3)
                 df.loc[ok, "prediction"] = ["Spoiler" if f else "No spoiler" for f in flag]
                 bad = df.index[ok][~known]
@@ -152,7 +164,8 @@ with many:
                                "spoiler_results.csv", "text/csv")
 
 with about:
-    st.write(f"**Model:** {bundle['name']} on TF-IDF features. **Settings:** `{bundle['params']}`")
+    kind = "a language model that reads words in context" if "bert" in bundle else "TF-IDF word counts"
+    st.write(f"**Model:** {bundle['name']} ({kind}). **Settings:** `{bundle['params']}`")
     results = C.TABLE_DIR / "test_results.csv"
     if results.exists():
         st.write("Results on reviews of films the model never saw in training:")

@@ -5,6 +5,8 @@ Run:  python -m src.evaluate
 Models and thresholds were fixed on validation data in src.train. Do not go back and
 re-tune after looking at these numbers, or the test set stops being independent.
 """
+import json
+
 import joblib
 import numpy as np
 import pandas as pd
@@ -13,13 +15,15 @@ from sklearn.metrics import (accuracy_score, average_precision_score, confusion_
                              roc_auc_score, roc_curve)
 
 from src import config as C
+from src.bert_model import DIR, TRAINED
 from src.features import transform
-from src.plotting import AQUA, BLUE, MUTED, ORANGE, plt, save
+from src.plotting import AQUA, BLUE, INK, MUTED, ORANGE, plt, save
 from src.train import scores
 
 COLORS = {"Logistic Regression": BLUE, "Linear SVM": ORANGE, "Naive Bayes": AQUA,
-          "Random Forest": "#6a4ce2"}
-STYLES = {"Logistic Regression": "-", "Linear SVM": "--", "Naive Bayes": "-.", "Random Forest": ":"}
+          "Random Forest": "#6a4ce2", "DistilBERT": INK}
+STYLES = {"Logistic Regression": "-", "Linear SVM": "--", "Naive Bayes": "-.", "Random Forest": ":",
+          "DistilBERT": "-"}
 
 
 def metrics(y, pred, score=None):
@@ -56,7 +60,7 @@ def main():
     te = pd.read_parquet(C.DATA_DIR / "model_sample.parquet", filters=[("split", "==", "test")])
     y = te.is_spoiler.to_numpy()
     bundle = joblib.load(C.DATA_DIR / "candidates.joblib")
-    final = joblib.load(C.MODEL_DIR / "spoiler_model.joblib")["name"]
+    best_words = joblib.load(C.MODEL_DIR / "spoiler_model.joblib")["name"]  # best word-count model
     X = transform(bundle["vectorizer"], te.review_text.tolist())
 
     s, pred = {}, {}
@@ -64,13 +68,23 @@ def main():
         s[name] = scores(m["model"], X)
         pred[name] = s[name] >= m["threshold"]
 
+    # DistilBERT is slow without a graphics card, so its scores come from: python -m src.bert_model test
+    models, final = dict(bundle["models"]), best_words
+    if (DIR / "settings.json").exists():
+        b = json.loads((DIR / "settings.json").read_text())
+        models["DistilBERT"], s["DistilBERT"] = b, np.load(TRAINED / "test_scores_app.npy")
+        pred["DistilBERT"] = s["DistilBERT"] >= b["threshold"]
+        ap = pd.read_csv(C.TABLE_DIR / "tuning_results.csv").val_avg_precision.max()
+        if b["val_avg_precision"] > ap:  # chosen on validation data, as for the other models
+            final = "DistilBERT"
+
     # ---- comparison table ----
     rows = [{"model": "Baseline: always 'no spoiler'", **metrics(y, np.zeros(len(y), bool))},
             {"model": "Baseline: always 'spoiler'", **metrics(y, np.ones(len(y), bool))},
             {"model": "Baseline: text contains 'spoiler'", **metrics(y, te.mentions_spoiler.to_numpy())}]
     for name in pred:
         lo, hi = film_bootstrap(te, pred[name])
-        row = {"model": name, "params": bundle["models"][name]["params"],
+        row = {"model": name, "params": models[name]["params"],
                **metrics(y, pred[name], s[name]), "f1_ci_low": lo, "f1_ci_high": hi}
         if name != final:
             row["f1_diff_final_minus_this_low"], row["f1_diff_final_minus_this_high"] = \
@@ -82,7 +96,7 @@ def main():
 
     # ---- the same models with the threshold chosen for accuracy instead of F1 (on validation) ----
     rules = []
-    for name, m in bundle["models"].items():
+    for name, m in models.items():
         for rule, thr in (("Best F1 (used)", m["threshold"]), ("Best accuracy", m["accuracy_threshold"])):
             rules.append({"model": name, "threshold_chosen_for": rule, "threshold": thr,
                           **metrics(y, s[name] >= thr)})
@@ -95,11 +109,12 @@ def main():
         old = joblib.load(path)
         so = scores(old["model"], transform(old["vectorizer"], te.review_text.tolist()))
         po = so >= old["threshold"]
-        lo, hi = film_bootstrap(te, pred[final], po)
-        pd.DataFrame([
-            {"version": "First version (100,000 training reviews)", **metrics(y, po, so)},
-            {"version": "Final model (all training reviews)", **metrics(y, pred[final], s[final]),
-             "f1_gain_low": lo, "f1_gain_high": hi}]).round(6).to_csv(
+        out = [{"version": "First version (100,000 training reviews)", **metrics(y, po, so)}]
+        for name, label in dict.fromkeys([(best_words, f"{best_words} (all training reviews)"),
+                                          (final, f"{final} (all training reviews)")]):
+            lo, hi = film_bootstrap(te, pred[name], po)
+            out.append({"version": label, **metrics(y, pred[name], s[name]), "f1_gain_low": lo, "f1_gain_high": hi})
+        pd.DataFrame(out).round(6).to_csv(
             C.TABLE_DIR / "model_improvement.csv", index=False)
         print(pd.read_csv(C.TABLE_DIR / "model_improvement.csv").round(3).to_string(index=False))
 
@@ -155,7 +170,7 @@ def main():
            title="Learning curve (logistic regression)")
     save(fig, "10_learning_curve")
 
-    model = bundle["models"][final]["model"]
+    model = bundle["models"][best_words]["model"]
     if hasattr(model, "coef_"):
         w = pd.Series(model.coef_[0], index=bundle["vectorizer"].get_feature_names_out()).sort_values()
         top = pd.concat([w.head(15), w.tail(15)])
@@ -164,7 +179,7 @@ def main():
         ax.barh(range(len(top)), top, color=[BLUE if v < 0 else ORANGE for v in top], height=.7)
         ax.set_yticks(range(len(top)), top.index, fontsize=8); ax.axvline(0, color=MUTED, lw=1)
         ax.grid(axis="y", visible=False)
-        ax.set(xlabel="Weight (left: no spoiler, right: spoiler)", title=f"Strongest terms: {final}")
+        ax.set(xlabel="Weight (left: no spoiler, right: spoiler)", title=f"Strongest terms: {best_words}")
         save(fig, "11_top_terms")
 
     # ---- error analysis for the final model ----

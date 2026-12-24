@@ -1,3 +1,4 @@
 version,accuracy,precision,recall,f1,macro_f1,roc_auc,avg_precision,f1_gain_low,f1_gain_high
 "First version (100,000 training reviews)",0.655174,0.471881,0.683845,0.558425,0.637786,0.728452,0.581539,,
-Final model (all training reviews),0.661197,0.478959,0.71258,0.572867,0.646061,0.742686,0.597183,0.010831,0.018042
+Logistic Regression (all training reviews),0.661197,0.478959,0.71258,0.572867,0.646061,0.742686,0.597183,0.010831,0.018042
+DistilBERT (all training reviews),0.71183,0.538551,0.671902,0.597881,0.68667,0.772451,0.646286,0.03352,0.045315
