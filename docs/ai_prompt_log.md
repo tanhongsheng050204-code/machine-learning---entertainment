@@ -18,6 +18,8 @@ Used by: Tan Hong Sheng
 | 8 | "yes, commit the slides and push to main" | Committed the slide file and this log, and pushed them to `main` |
 | 9 | "help me with the report" | Built the Word file in `reports/` with Python code: cover page, headings, figures, tables, captions, reference list and this appendix. Comments list facts and evidence files. The group writes the text in the boxes marked "[Write, ...]". Fixed a rounding error in the results table and retook the app screenshots |
 | 10 | "yes, commit the report and push to main" | Committed the report, the corrected figures and results, and this log, and pushed them to `main` |
+| 11 | "help me put the ZIP together" | Built the source code ZIP from the project files and tested it in a clean folder |
+| 12 | "yes, commit the prompt log and push to main" | Committed this log, pushed it to `main` and rebuilt the ZIP with it |
 
 ### Choices the AI proposed in the code
 
