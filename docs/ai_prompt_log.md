@@ -13,6 +13,7 @@ Used by: Tan Hong Sheng
 | 3 | "show me the final results when training is done" | Reported the final test results |
 | 4 | "commit and push everything to github" | Committed the project files and pushed them to GitHub. An automated security check then flagged three issues in the app and text cleaning, which the AI fixed |
 | 5 | "yes, merge spoiler-check into main and push it" | Merged the branch into `main` and pushed it. A second security check found a gap in the CSV export fix, which the AI closed |
+| 6 | "yes, merge the fix into main and push it" | Merged the CSV export fix into `main`, ran the tests and pushed it |
 
 ### Choices the AI proposed in the code
 
