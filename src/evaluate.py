@@ -76,7 +76,7 @@ def main():
             row["f1_diff_final_minus_this_low"], row["f1_diff_final_minus_this_high"] = \
                 film_bootstrap(te, pred[final], pred[name])
         rows.append(row)
-    res = pd.DataFrame(rows).round(4)
+    res = pd.DataFrame(rows).round(6)  # app and figures round to 3, so keep spare decimals
     res.to_csv(C.TABLE_DIR / "test_results.csv", index=False)
     print("Final model:", final, "\n", res.to_string(index=False))
 

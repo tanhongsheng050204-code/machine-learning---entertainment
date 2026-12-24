@@ -16,6 +16,8 @@ Used by: Tan Hong Sheng
 | 6 | "yes, merge the fix into main and push it" | Merged the CSV export fix into `main`, ran the tests and pushed it |
 | 7 | "help me with the slides" | Built the slide file in `slides/` with Python code: layout, tables, charts, architecture diagram and measured numbers. Speaker notes list facts, evidence files and likely questions. The group writes the text in the boxes marked "[Write: ...]" |
 | 8 | "yes, commit the slides and push to main" | Committed the slide file and this log, and pushed them to `main` |
+| 9 | "help me with the report" | Built the Word file in `reports/` with Python code: cover page, headings, figures, tables, captions, reference list and this appendix. Comments list facts and evidence files. The group writes the text in the boxes marked "[Write, ...]". Fixed a rounding error in the results table and retook the app screenshots |
+| 10 | "yes, commit the report and push to main" | Committed the report, the corrected figures and results, and this log, and pushed them to `main` |
 
 ### Choices the AI proposed in the code
 
